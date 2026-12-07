@@ -711,7 +711,7 @@ function viewHome() {
   if (!n) h += '<div class="empty">' + ico('leaf') + '<h2>Planta tu primera semilla</h2><p>Agrega una planta y registra fotos, alturas, pH y nutrientes mientras crece.</p><a class="btn pri" href="#/new">+ Nueva planta</a></div>';
   else h += '<div class="bento">' + ps.map(function (p, i) { return cardHTML(p, i, n); }).join('') + '</div>';
   h += '<p class="storline" id="storline">\u00a0</p>';
-  h += '<nav class="dock pill" aria-label="Principal"><a class="jr" href="#/">' + ico('book') + '<span><small>Diario</small><b>Todas las plantas</b></span></a><a class="newp" href="#/new">' + ico('plus') + ' Nueva planta</a></nav>';
+  h += '<nav class="dock pill" aria-label="Principal"><a class="jr" href="#/">' + ico('book') + '<span><small>Diario</small><b>Mis plantas</b></span></a><a class="newp" href="#/new">' + ico('plus') + ' Nueva planta</a></nav>';
   app.innerHTML = h;
   storageInfo().then(function (o) {
     var el = $('#storline'); if (!el) return;
