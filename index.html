@@ -1137,6 +1137,11 @@ function thumbFor(p, es) { var e = es.filter(function (x) { return x.photo; })[0
 
 /* ---------- garden name + grow rooms ---------- */
 function gardenName() { var g = (LS.get(KEY_GARDEN) || '').trim(); return g || GARDEN_DEF; }
+window.__nb38 = {
+  plants: function () { return S.plants.filter(function (p) { return !p.archived; }).map(function (p) { var r = roomOf(p); var st = STAGES[SI[p.stage]] || {}; var sun = null; try { var si = r && window.__sunMapRoomInfo ? window.__sunMapRoomInfo(r.id) : null; if (si) sun = si.name + (si.plotCount ? ' · ~' + si.avgHours.toFixed(1).replace('.', ',') + ' h sol hoy' : ''); } catch (_) {} return { id: p.id, name: p.name, strain: p.strain || '', stage: st.name || p.stage, day: plantDay(p), room: r ? r.name : '', sun: sun }; }); },
+  logs: function (pid) { return S.entries.filter(function (e) { return e.plantId === pid; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.created || 0) - (a.created || 0); }).slice(0, 3).map(function (e) { return e.date + ': ' + String(e.note || '').slice(0, 160) + (e.ph != null ? ' (pH ' + e.ph + ')' : ''); }); },
+  save: function (pid, note) { var e = { id: rid('e'), plantId: pid, date: todayStr(), note: String(note).slice(0, 5000), photo: null, height: null, ph: null, feed: '', feedNote: '', created: Date.now() }; return putMany([], [e]); }
+};
 window.__nb37RoomList = function () { return sortedRooms().map(function (r) { return { id: r.id, name: r.name, outdoor: nb27Type(r) === 'outdoor' }; }); };
 function sortedRooms() { return S.rooms.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0) || (a.created || 0) - (b.created || 0); }); }
 function getRoom(id) { return S.rooms.filter(function (r) { return r.id === id; })[0]; }
@@ -7122,6 +7127,373 @@ addBtn();
   };
 })();
 
+</script>
+<style id="nb38css">
+#nb38{position:fixed;inset:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;z-index:3;background:#0d1511;color:#e8f0ea;font:400 14px/1.4 system-ui,-apple-system,sans-serif}
+#nb38 *{box-sizing:border-box}
+#nb38 .hd{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 8px}
+#nb38 .hd h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
+#nb38 select,#nb38 button,#nb38 textarea{font:inherit;color:inherit}
+#nb38 select{background:#14201a;border:1px solid #34503f;border-radius:10px;padding:6px;max-width:42vw;min-width:0}
+#nb38 button{background:#1b2a22;border:1px solid #34503f;border-radius:10px;padding:6px 9px;cursor:pointer}
+#nb38 button.on{background:#d8b43a;color:#1b1420;border-color:#d8b43a;font-weight:700}
+#nb38 .cphoto{flex:0 0 auto;position:relative;height:175px;width:auto;margin:0 12px;padding:0;transform:none;border-radius:12px;overflow:hidden;background:#14201a;border:1px solid #34503f;touch-action:none}
+#nb38 .cphoto canvas{width:100%;height:100%;display:block}
+#nb38 .cphoto .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 14px;text-align:center}
+#nb38 .cphoto .tip{font-size:12px;color:#9fb3a6;margin:0}
+#nb38 .ptools{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:6px;align-items:center}
+#nb38 .ptools input[type=range]{flex:1;min-width:0;padding:0}
+#nb38 .nb38-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:8px 12px calc(40px + env(safe-area-inset-bottom))}
+body.nb38-on #app,body.nb38-on #nb34{display:none}
+#nb38 .fl{font-size:12px;color:#9fb3a6;margin:6px 0 3px}
+#nb38 .pills{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none}
+#nb38 .pills button{flex:none;border-radius:999px;min-height:38px;white-space:nowrap}
+#nb38 .card{background:#14201a;border:1px solid #34503f;border-radius:12px;padding:8px 10px;margin:8px 0}
+#nb38 .card h3{margin:0 0 2px;font-size:15px}
+#nb38 .card p{margin:2px 0}
+#nb38 .why{color:#c9d8cd;font-size:13px}
+#nb38 .strip{display:flex;gap:8px;overflow-x:auto;margin:6px 0;-webkit-overflow-scrolling:touch}
+#nb38 .strip figure{flex:none;margin:0;width:132px}
+#nb38 .strip img{width:132px;height:88px;object-fit:cover;border-radius:8px;display:block;background:#16241b}
+#nb38 .strip figcaption{font-size:11px;color:#9fb3a6;text-align:center}
+#nb38 .first{font-size:13px;color:#ffd98a}
+#nb38 a.guide{display:inline-block;margin-top:4px;color:#8fe39a}
+#nb38 .rem{font-size:13px;color:#c9d8cd;margin:4px 0}
+#nb38 .cnt{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;margin:6px 0}
+#nb38 .call{font-weight:700;font-size:15px;margin:6px 0}
+#nb38 .chk{display:block;margin:3px 0}
+#nb38 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#nb38 textarea{width:100%;min-height:120px;background:#14201a;border:1px solid #34503f;border-radius:10px;padding:6px;margin-top:6px}
+#nb38 .cmp{position:absolute;inset:0;background:rgba(6,10,8,.94);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 10px 10px;z-index:2}
+#nb38 .cmp .pair{flex:1;display:flex;gap:6px;min-height:0}
+#nb38 .cmp .pair div{flex:1;display:flex;flex-direction:column;min-width:0}
+#nb38 .cmp img,#nb38 .cmp canvas{width:100%;flex:1;object-fit:contain;background:#14201a;border-radius:8px;min-height:0}
+.nb38btn{flex:none;margin-left:auto;width:40px;height:40px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:none;border:1px solid rgba(255,220,180,.55);background:radial-gradient(circle at 34% 30%,#ffc27a 0,#ff8a1f 55%,#e25c00 100%);box-shadow:0 0 0 3px rgba(255,138,31,.16),0 0 14px rgba(255,138,31,.55);-webkit-tap-highlight-color:transparent}
+.nb38btn + .nb34btn{margin-left:6px}
+.nb34btn + .bugbtn{margin-left:6px}
+#app > .topbar:has(.nb38btn), #app .topbar:has(.nb38btn){gap:6px;padding-left:10px;padding-right:10px}
+@media (max-width:430px){#app .topbar .nb38btn,#app .topbar .nb34btn,#app .topbar .bugbtn{width:34px;height:34px;flex:none}#app .topbar .nb38btn svg,#app .topbar .nb34btn svg{width:23px;height:23px}#app .topbar .bugbtn img{width:23px;height:23px}#app .topbar .iconbtn{width:40px;height:40px;flex:none}#app .topbar:has(.nb38btn){gap:6px;padding-left:14px;padding-right:14px}#app .topbar:has(.nb38btn) .eyebrow{font-size:12px;letter-spacing:.14em}}
+.nb38btn svg{display:block;width:26px;height:26px;pointer-events:none;filter:drop-shadow(0 1px 0 rgba(90,30,0,.45))}
+.nb38btn:active{transform:scale(.92)}
+.nb38btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* question flow */
+#nb38 .qbar{display:flex;align-items:center;gap:8px;margin:6px 0 2px;min-height:32px}
+#nb38 .qbar .qprog{flex:1;font-size:12px;color:#9fb3a6}
+#nb38 .qbar button{padding:4px 9px;font-size:13px;min-height:32px}
+#nb38 .qq{font-size:16px;font-weight:700;margin:6px 0 8px}
+#nb38 .qopts{display:flex;flex-direction:column;gap:7px}
+#nb38 .qopts button{min-height:46px;text-align:left;padding:10px 12px;font-size:15px;border-radius:12px}
+#nb38 .qopts button:active{background:#24382c}
+#nb38 .trail{font-size:12px;color:#9fb3a6;margin:2px 0 4px}
+#nb38 .rank{display:inline-block;min-width:20px;color:#d8b43a;font-weight:700}
+</style>
+<div id="nb38" hidden></div>
+<script id="nb38js">
+(function () {
+'use strict';
+var root = document.getElementById('nb38');
+var C = {
+  n: ['Carencia de nitrógeno (N)', 'Amarillo parejo que empieza por las hojas de abajo.', 'Revisá pH, riego y si la última fertilización fue floja antes de agregar nitrógeno.'],
+  mg: ['Carencia de magnesio (Mg)', 'Amarillo entre venas en hojas bajas; las venas siguen verdes, luego manchas color óxido.', 'Revisá pH (6–7 en tierra, 5,8–6,2 en hidro) y si usás agua muy blanda.'],
+  k: ['Carencia de potasio (K)', 'Bordes y puntas quemadas en hojas bajas, a veces con manchas.', 'Revisá pH y EC antes de sumar potasio.'],
+  p: ['Carencia de fósforo (P)', 'Hojas bajas verde oscuro, manchas oscuras o violáceas; puede ser frío.', 'Revisá temperatura de raíz y pH antes de sumar fósforo.'],
+  ca: ['Carencia de calcio (Ca)', 'Hojas nuevas deformes con puntitos marrones/amarillos.', 'Revisá pH y si el agua es muy blanda (ósmosis sin Cal-Mag).'],
+  fe: ['Carencia de hierro / manganeso (Fe/Mn)', 'Hojas nuevas amarillas entre venas, venas verdes.', 'Revisá pH alto: con pH alto el hierro se bloquea.'],
+  s: ['Carencia de azufre (S)', 'Hojas nuevas amarillo parejo, planta más clara arriba.', 'Revisá pH y el fertilizante; es poco común.'],
+  burn: ['Exceso / quemadura de nutrientes', 'Puntas quemadas, hojas verde muy oscuro.', 'Medí EC/PPM y riego; considerá lavar el sustrato.'],
+  lockout: ['Bloqueo por pH / raíces', 'Síntomas mezclados aunque haya nutrientes.', 'Medí el pH del agua y del drenaje primero.'],
+  overwater: ['Exceso de riego', 'Hojas caídas pero firmes, sustrato siempre mojado.', 'Dejá secar y revisá drenaje de la maceta.'],
+  underwater: ['Falta de riego', 'Hojas y tallos lacios, blandos; maceta liviana.', 'Revisá el peso de la maceta y regá parejo.'],
+  lightburn: ['Quemadura por luz', 'Hojas de arriba pálidas o amarillas cerca de la luz, bordes hacia arriba.', 'Medí distancia de la luz y temperatura del cogollo.'],
+  heat: ['Estrés por calor', 'Bordes hacia arriba (forma de taco), puntas secas.', 'Medí temperatura y ventilación.'],
+  spidermites: ['Araña roja', 'Puntitos claros o plateados; mirá el envés con lupa.', 'Mirá el envés con lupa y aislá la planta.'],
+  thrips: ['Trips', 'Manchas plateadas con puntitos negros.', 'Buscá insectos finos y usá trampas azules.'],
+  pm: ['Oídio (polvo blanco)', 'Manchas blancas como harina sobre la hoja.', 'Mejorá ventilación y bajá la humedad de noche.'],
+  aphids: ['Pulgones', 'Grupos de insectos blandos bajo las hojas y en tallos, melaza pegajosa y mudas blancas.', 'Revisá el envés de las hojas y aislá la planta.'],
+  whiteflies: ['Mosca blanca', 'Mosquitas blancas que vuelan en nube al mover la planta; ninfas planas bajo las hojas.', 'Sacudí la planta con cuidado y poné trampas amarillas.'],
+  broadmites: ['Ácaros anchos', 'Brotes nuevos retorcidos, brillantes y enrulados hacia abajo; casi invisibles.', 'Mirá los brotes nuevos con lupa y aislá la planta.'],
+  rootaphids: ['Pulgones de raíz', 'La planta parece sedienta o con carencias sin motivo; pulgones chicos en raíces o base del tallo.', 'Revisá las raíces y el drenaje buscando pulgones.'],
+  gnats: ['Mosquitas del sustrato', 'Mosquitas negras chicas sobre la tierra que vuelan al regar; las larvas dañan raíces.', 'Dejá secar la capa de arriba y usá trampas amarillas.'],
+  budworm: ['Orugas / gusano del cogollo', 'Hojas mordidas, excrementos y zonas marrones dentro del cogollo.', 'Buscá orugas y excrementos y sacá las partes dañadas.'],
+  botrytis: ['Podredumbre del cogollo (botritis)', 'Una hoja del cogollo se seca y se pone marrón; adentro, tejido marrón blando y moho gris.', 'Abrí con cuidado el cogollo afectado y bajá la humedad.'],
+  septoria: ['Mancha foliar por septoria', 'Manchas redondas marrones o grises con halo amarillo en hojas bajas.', 'Sacá las hojas afectadas y mejorá la circulación de aire.'],
+  fusarium: ['Fusarium', 'Amarilleo y marchitez, a menudo de un solo lado; raíces y base del tallo marrones.', 'Revisá la base del tallo y las raíces; evitá el exceso de riego.'],
+  rootrot: ['Pudrición de raíz', 'Planta amarilla y marchita con el sustrato húmedo; raíces marrones, viscosas y con mal olor.', 'Revisá las raíces y el drenaje; dejá secar entre riegos.'],
+  dampoff: ['Mal del talluelo (damping-off)', 'Plántulas con el tallo fino y marrón a ras del suelo, que se caen.', 'Revisá el riego y la ventilación de las plántulas.']
+};
+var RULES = {
+  'bajas|parejo': ['n', 'lockout', 'overwater'], 'bajas|venas': ['mg', 'k', 'n'], 'bajas|bordes': ['k', 'burn', 'lockout'], 'bajas|manchas': ['mg', 'septoria', 'k'], 'bajas|enrulado': ['overwater', 'underwater', 'k'], 'bajas|plagas': ['spidermites', 'thrips', 'pm'],
+  'nuevas|parejo': ['s', 'fe', 'lightburn'], 'nuevas|venas': ['fe', 's', 'ca'], 'nuevas|bordes': ['burn', 'ca', 'heat'], 'nuevas|manchas': ['ca', 'thrips', 'broadmites'], 'nuevas|enrulado': ['broadmites', 'ca', 'heat'], 'nuevas|plagas': ['thrips', 'broadmites', 'pm'],
+  'toda|parejo': ['n', 'lockout', 'underwater'], 'toda|venas': ['mg', 'fe', 'lockout'], 'toda|bordes': ['burn', 'k', 'heat'], 'toda|manchas': ['spidermites', 'septoria', 'ca'], 'toda|enrulado': ['overwater', 'underwater', 'heat'], 'toda|plagas': ['spidermites', 'pm', 'thrips']
+};
+/* ---- question flow (one question at a time) ---- */
+var QZ = {
+  part: ['¿Qué estás revisando?', [['hojas', '🍃 Hojas'], ['cogollo', '🔬 Cogollo o tricomas'], ['raices', 'Raíces o base del tallo'], ['plantulas', '🌱 Plántulas']]],
+  where: ['¿Dónde empezó?', [['bajas', 'Hojas bajas viejas'], ['nuevas', 'Hojas nuevas de arriba'], ['toda', 'Toda la planta'], ['lado', 'Solo un lado']]],
+  look: ['¿Cómo se ve?', [['parejo', 'Amarillo parejo'], ['venas', 'Amarillo entre venas verdes'], ['bordes', 'Bordes o puntas quemadas'], ['manchas', 'Manchas'], ['enrulado', 'Enrulado o caído'], ['bichos', 'Insectos, telaraña o polvo'], ['moho', 'Moho']]],
+  mix: ['¿Hay varios síntomas distintos mezclados (manchas, bordes, colores raros)?', [['si', 'Sí, varios mezclados'], ['no', 'No, casi solo amarillo parejo']]],
+  tops: ['¿Las hojas de arriba están pálidas o blanquecinas justo cerca de la luz?', [['si', 'Sí, la luz está muy cerca'], ['no', 'No, amarillo parejo en brotes nuevos']]],
+  lado: ['¿Ese lado también se marchita?', [['si', 'Sí, se marchita de ese lado'], ['no', 'No, solo está amarillo']]],
+  bordes: ['¿Qué se parece más?', [['oscuro', 'Puntas quemadas, hojas verde muy oscuro'], ['viejas', 'Bordes marrones y secos, sobre todo abajo'], ['taco', 'Bordes hacia arriba como taco, zonas secas'], ['palido', 'Puntas de arriba pálidas o blancas, cerca de la luz']]],
+  mbajas: ['¿Qué tipo de manchas ves?', [['oxido', 'Puntitos color óxido, amarillo entre venas'], ['halo', 'Manchas redondas marrones con halo amarillo'], ['violeta', 'Manchas oscuras o violáceas, hoja verde oscuro'], ['mordidas', 'Agujeros o mordidas']]],
+  mnuevas: ['¿Qué tipo de manchas ves?', [['deformes', 'Puntitos marrones y hojas nuevas deformes'], ['plateado', 'Rayas plateadas con puntitos negros'], ['brillante', 'Brotes brillantes y retorcidos'], ['claros', 'Puntitos claros']]],
+  forma: ['¿Las hojas están caídas o enruladas?', [['caidas', 'Caídas o lacias'], ['enruladas', 'Enruladas o retorcidas']]],
+  maceta: ['¿Cómo está la maceta?', [['pesada', 'Pesada y mojada'], ['liviana', 'Liviana y seca'], ['normal', 'Peso normal, pero la planta se ve mal']]],
+  brotes: ['¿Cómo se ven los brotes nuevos?', [['abajo', 'Brillantes y enrulados hacia abajo'], ['deformes', 'Manchados y deformes'], ['arriba', 'Bordes hacia arriba, secos']]],
+  viejas: ['¿Cómo se ven las hojas enruladas?', [['abajo', 'Curvadas hacia abajo, maceta mojada'], ['secos', 'Bordes secos'], ['taco', 'Bordes hacia arriba como taco']]],
+  bichos: ['¿Qué ves mejor?', [['telarana', 'Puntitos claros y telaraña fina'], ['plateado', 'Rayas plateadas y puntitos negros'], ['grupos', 'Bichitos agrupados bajo la hoja o melaza pegajosa'], ['blancas', 'Mosquitas blancas que vuelan al mover la planta'], ['mordidas', 'Agujeros, mordidas o excrementos'], ['polvo', 'Polvo blanco como harina']]],
+  moho: ['¿Cómo es el moho?', [['blanco', 'Polvo blanco como harina sobre las hojas'], ['gris', 'Moho gris o marrón, tejido blando']]],
+  raiz: ['¿Qué ves en las raíces o la base?', [['podridas', 'Raíces marrones, viscosas o con mal olor'], ['bichos', 'Insectos pequeños en las raíces'], ['mosquitas', 'Mosquitas negras sobre la tierra'], ['base', 'Base del tallo marrón, marchitez de un lado'], ['fino', 'Tallo fino y pellizcado a ras del suelo'], ['nose', 'No veo la raíz; la planta está amarilla o marchita']]],
+  rmaceta: ['¿Cómo está la maceta?', [['mojada', 'Siempre mojada'], ['liviana', 'Liviana, pero la planta parece sedienta'], ['lado', 'Se marchita de un solo lado']]],
+  plantula: ['¿Qué le pasa a la plántula?', [['caida', 'Se cayó; el tallo está fino a ras del suelo'], ['mosquitas', 'Hay mosquitas negras en la tierra'], ['lacia', 'Está caída o lacia'], ['amarilla', 'Está amarilla o no crece']]],
+  pmaceta: ['¿Cómo está la tierra?', [['mojada', 'Mojada y la maceta pesada'], ['seca', 'Seca y la maceta liviana']]],
+  pamar: ['¿Qué más notás?', [['mosquitas', 'Hay mosquitas negras en la tierra'], ['fino', 'El tallo está fino o marrón en la base'], ['mojada', 'La tierra está siempre mojada'], ['nada', 'Nada de eso']]]
+};
+function qNext(a) {
+  if (!a.part) return 'part';
+  if (a.part === 'cogollo') return null;
+  if (a.part === 'hojas') {
+    if (!a.where) return 'where';
+    if (!a.look) return 'look';
+    var w = a.where, l = a.look, nw = w === 'nuevas';
+    if (l === 'parejo') { if (w === 'lado') return a.lado ? null : 'lado'; if (nw) return a.tops ? null : 'tops'; return a.mix ? null : 'mix'; }
+    if (l === 'bordes') return a.bordes ? null : 'bordes';
+    if (l === 'manchas') return (nw ? a.mnuevas : a.mbajas) ? null : (nw ? 'mnuevas' : 'mbajas');
+    if (l === 'enrulado') { if (!a.forma) return 'forma'; if (a.forma === 'caidas') return a.maceta ? null : 'maceta'; return nw ? (a.brotes ? null : 'brotes') : (a.viejas ? null : 'viejas'); }
+    if (l === 'bichos') return a.bichos ? null : 'bichos';
+    if (l === 'moho') return a.moho ? null : 'moho';
+    return null;
+  }
+  if (a.part === 'raices') { if (!a.raiz) return 'raiz'; if (a.raiz === 'nose') return a.rmaceta ? null : 'rmaceta'; return null; }
+  if (a.part === 'plantulas') { if (!a.plantula) return 'plantula'; if (a.plantula === 'lacia') return a.pmaceta ? null : 'pmaceta'; if (a.plantula === 'amarilla') return a.pamar ? null : 'pamar'; return null; }
+  return 'part';
+}
+function qKeys(a) {
+  var w = a.where, l = a.look, k;
+  if (a.part === 'hojas') {
+    if (l === 'parejo') {
+      if (w === 'lado') return a.lado === 'si' ? ['fusarium', 'rootrot'] : ['fusarium', 'n', 'lockout'];
+      if (w === 'nuevas') return a.tops === 'si' ? ['lightburn', 'heat', 's'] : ['s', 'fe', 'lockout'];
+      if (a.mix === 'si') return ['lockout', 'n'];
+      return w === 'toda' ? ['n', 'lockout', 'underwater'] : ['n', 'lockout', 'overwater'];
+    }
+    if (l === 'venas') { k = (RULES[(w === 'lado' ? 'toda' : w) + '|venas'] || ['mg']).slice(); if (w === 'lado') k = ['fusarium'].concat(k.slice(0, 2)); return k; }
+    if (l === 'bordes') return { oscuro: ['burn', 'k'], viejas: ['k', 'burn', 'lockout'], taco: ['heat', 'lightburn', 'k'], palido: ['lightburn', 'heat', 'burn'] }[a.bordes] || ['burn', 'k', 'heat'];
+    if (l === 'manchas') {
+      if (w === 'nuevas') return { deformes: ['ca', 'broadmites'], plateado: ['thrips', 'spidermites'], brillante: ['broadmites', 'ca'], claros: ['spidermites', 'thrips'] }[a.mnuevas] || RULES['nuevas|manchas'];
+      return { oxido: ['mg', 'k'], halo: ['septoria', 'mg'], violeta: ['p', 'lockout'], mordidas: ['budworm', 'k'] }[a.mbajas] || RULES['bajas|manchas'];
+    }
+    if (l === 'enrulado') {
+      if (a.forma === 'caidas') return a.maceta === 'pesada' ? ['overwater', 'rootrot'] : a.maceta === 'liviana' ? ['underwater', 'rootaphids'] : ['lockout', 'rootaphids', 'fusarium'];
+      if (w === 'nuevas') return { abajo: ['broadmites', 'heat'], deformes: ['ca', 'broadmites'], arriba: ['heat', 'lightburn', 'broadmites'] }[a.brotes] || RULES['nuevas|enrulado'];
+      k = { abajo: ['overwater', 'underwater'], secos: ['k', 'heat'], taco: ['heat', 'lightburn'] }[a.viejas] || RULES['bajas|enrulado'];
+      if (w === 'lado' && a.viejas === 'abajo') k = ['fusarium', 'overwater'];
+      return k;
+    }
+    if (l === 'bichos') return { telarana: ['spidermites', 'thrips'], plateado: ['thrips', 'spidermites'], grupos: ['aphids', 'whiteflies'], blancas: ['whiteflies', 'aphids'], mordidas: ['budworm'], polvo: ['pm', 'spidermites'] }[a.bichos] || ['spidermites', 'thrips', 'pm'];
+    if (l === 'moho') return a.moho === 'gris' ? ['botrytis', 'pm'] : ['pm', 'botrytis'];
+    return [];
+  }
+  if (a.part === 'raices') {
+    if (a.raiz === 'nose') return { mojada: ['rootrot', 'overwater', 'gnats'], liviana: ['rootaphids', 'underwater'], lado: ['fusarium', 'rootrot'] }[a.rmaceta] || [];
+    return { podridas: ['rootrot', 'overwater', 'fusarium'], bichos: ['rootaphids', 'gnats'], mosquitas: ['gnats', 'overwater'], base: ['fusarium', 'rootrot'], fino: ['dampoff', 'rootrot'] }[a.raiz] || [];
+  }
+  if (a.part === 'plantulas') {
+    if (a.plantula === 'lacia') return a.pmaceta === 'mojada' ? ['overwater', 'dampoff'] : ['underwater', 'gnats'];
+    if (a.plantula === 'amarilla') return { mosquitas: ['gnats'], fino: ['dampoff'], mojada: ['overwater', 'rootrot'], nada: ['n', 'overwater', 'gnats'] }[a.pamar] || [];
+    return { caida: ['dampoff', 'overwater'], mosquitas: ['gnats', 'overwater'] }[a.plantula] || [];
+  }
+  return [];
+}
+var REFNAME = {};
+var st = { pid: '', where: '', what: '', qa: [], img: null, zoom: 1, px: 0, py: 0, marks: [], tap: 'lechoso', pist: false, cal: false, cmp: null };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': String.fromCharCode(38)+'amp;', '<': String.fromCharCode(38)+'lt;', '>': String.fromCharCode(38)+'gt;', '"': String.fromCharCode(38)+'quot;' }[c]; }); }
+function bridge() { return window.__nb38 || null; }
+function plants() { var b = bridge(); return b ? b.plants() : []; }
+function plant() { var ps = plants(); for (var i = 0; i < ps.length; i++) if (ps[i].id === st.pid) return ps[i]; return null; }
+function imgs(k) { return ['temprano', 'medio', 'avanzado'].map(function (s, i) { return { src: 'ref-img/' + k + '-' + s + '.svg', cap: ['Temprano', 'Medio', 'Avanzado'][i] }; }); }
+function strip(list) { return '<div class="strip">' + list.map(function (im) { return '<figure><img loading="lazy" src="' + im.src + '" alt="' + esc(im.cap) + '" data-cmp="' + im.src + '"><figcaption>' + esc(im.cap) + '</figcaption></figure>'; }).join('') + '</div>'; }
+function counts() { var c = { claro: 0, lechoso: 0, ambar: 0 }; st.marks.forEach(function (m) { c[m.t]++; }); var tot = st.marks.length; return { c: c, tot: tot, pc: tot ? c.claro / tot : 0, pl: tot ? c.lechoso / tot : 0, pa: tot ? c.ambar / tot : 0 }; }
+function call(k) {
+  if (!k.tot) return 'Marcá tricomas para ver la recomendación.';
+  var cloudyAmber = k.pl + k.pa;
+  if (k.pa >= 0.20) return '✂️ Ventana tardía — cosechar pronto';
+  if (cloudyAmber < 0.50) return '⏳ Esperar (revisar en 3–4 días)';
+  if ((k.pa >= 0.05 && k.pa <= 0.15) || (k.pl >= 0.70 && k.pa < 0.05)) return '✅ Ventana pico de cosecha';
+  return '⏳ Casi: revisá de nuevo en 2–3 días';
+}
+function pct(x) { return Math.round(x * 100) + '%'; }
+function build() {
+  var h = '<div class="hd"><button type="button" data-c="back">← Volver</button><h1>🔍 Revisar planta</h1><select id="c-plant" aria-label="Planta"></select></div>';
+  h += '<div class="cphoto" id="c-photo"><canvas id="c-cv"></canvas><div class="empty" id="c-empty"><button type="button" data-c="pick">📷 Subir / sacar foto</button><p class="tip">Tip: sacá la foto con luz natural o blanca (las luces cálidas/violetas esconden el amarillo).</p></div><div class="ptools" id="c-ptools" hidden><button type="button" data-c="pick">📷</button><input type="range" id="c-zoom" min="1" max="4" step="0.1" value="1" aria-label="Zoom"><span id="c-zv">1×</span></div><input type="file" id="c-file" accept="image/*" hidden></div>';
+  h += '<div class="nb38-scroll" id="c-scroll"></div><div class="cmp" id="c-cmp" hidden></div>';
+  root.innerHTML = h;
+  bind();
+}
+function fillPlants() {
+  var sel = document.getElementById('c-plant'), ps = plants();
+  sel.innerHTML = '<option value="">Sin planta seleccionada</option>' + ps.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('');
+  if (st.pid && !ps.some(function (p) { return p.id === st.pid; })) st.pid = '';
+  sel.value = st.pid;
+}
+function qAns() { var a = {}; st.qa.forEach(function (x) { a[x.q] = x.v; }); return a; }
+function qLabel(q, v) { var o = QZ[q][1]; for (var i = 0; i < o.length; i++) if (o[i][0] === v) return o[i][1].replace(/^[^\p{L}\d¿]+\s*/u, ''); return v; }
+function qTrail() { return st.qa.map(function (x) { return qLabel(x.q, x.v); }).join(' · '); }
+function isTric() { return st.qa.length > 0 && st.qa[0].v === 'cogollo'; }
+function render() {
+  fillPlants();
+  st.where = isTric() ? 'tric' : '';
+  var sc = document.getElementById('c-scroll'), h = '', a = qAns(), nq = qNext(a);
+  if (st.qa.length) {
+    h += '<div class="qbar"><button type="button" data-c="qback">← Atrás</button><span class="qprog">' + (nq ? 'Pregunta ' + (st.qa.length + 1) : (isTric() ? 'Tricomas' : 'Resultado')) + '</span><button type="button" data-c="qreset">↺ Empezar de nuevo</button></div>';
+  }
+  if (nq) {
+    if (!st.qa.length) h += '<div class="qbar"><span class="qprog">Pregunta 1</span></div>';
+    h += '<div class="qq">' + QZ[nq][0] + '</div><div class="qopts">' + QZ[nq][1].map(function (o) { return '<button type="button" data-q="' + nq + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>';
+  } else if (isTric()) {
+    var k = counts();
+    h += '<p class="rem">Mirá los cálices del cogollo, no las hojitas de azúcar (se ponen ámbar antes).</p>';
+    h += '<div class="pills">' + [['claro', '🔵 Claro'], ['lechoso', '🥛 Lechoso'], ['ambar', '🟠 Ámbar']].map(function (t) { return '<button type="button" data-tap="' + t[0] + '" class="' + (st.tap === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '<button type="button" data-c="undo">↩ Deshacer</button><button type="button" data-c="tclear">🗑 Limpiar</button></div>';
+    h += '<p class="rem">' + (st.img ? 'Tocá la foto para marcar cada tricoma.' : 'Sin foto: tocá Claro, Lechoso o Ámbar para sumar +1.') + '</p>';
+    h += '<div class="cnt" id="c-cnt"><span>🔵 ' + k.c.claro + ' · ' + pct(k.pc) + '</span><span>🥛 ' + k.c.lechoso + ' · ' + pct(k.pl) + '</span><span>🟠 ' + k.c.ambar + ' · ' + pct(k.pa) + '</span><span>Total ' + k.tot + '</span></div>';
+    h += '<label class="chk"><input type="checkbox" data-ck="pist"' + (st.pist ? ' checked' : '') + '> Mayoría de pistilos marrones</label><label class="chk"><input type="checkbox" data-ck="cal"' + (st.cal ? ' checked' : '') + '> Cálices hinchados</label>';
+    h += '<div class="call" id="c-call">' + call(k) + '</div>';
+    if (st.pist || st.cal) h += '<p class="rem">Pistilos marrones y cálices hinchados acompañan la madurez, pero el color de los tricomas manda.</p>';
+    h += strip([{ src: 'ref-img/trich-claro.svg', cap: 'Claro' }, { src: 'ref-img/trich-lechoso.svg', cap: 'Lechoso' }, { src: 'ref-img/trich-ambar.svg', cap: 'Ámbar' }]);
+    h += '<p class="rem">Ilustraciones de referencia. El color ámbar no garantiza un efecto más sedante.</p>';
+  } else {
+    var keys = qKeys(a);
+    h += '<div class="trail">' + esc(qTrail()) + '</div>';
+    h += '<div class="qq" style="margin-top:2px">Posibles causas</div>';
+    keys.forEach(function (kk, i) {
+      var c = C[kk] || [kk, '', ''];
+      h += '<div class="card"><h3><span class="rank">' + (i + 1) + '.</span>' + esc(c[0]) + '</h3><p class="why">' + esc(c[1]) + '</p><p class="first">Revisá primero: ' + esc(c[2]) + '</p><a class="guide" href="#/ref/' + kk + '">Ver guía →</a></div>';
+    });
+    h += '<p class="rem">Es una orientación, no un diagnóstico. Compará con tu foto de arriba y con la guía.</p>';
+  }
+  if (!nq) h += '<div class="acts"><button type="button" data-c="save">📝 Guardar en diario</button><button type="button" data-c="copy">🤖 Copiar para IA</button><span id="c-msg" class="rem"></span></div><textarea id="c-fallback" hidden readonly></textarea>';
+  sc.innerHTML = h; sc.scrollTop = 0;
+  drawPhoto();
+}
+function summary() {
+  if (isTric()) { var k = counts(); return '🔍 Tricomas: claro ' + pct(k.pc) + ', lechoso ' + pct(k.pl) + ', ámbar ' + pct(k.pa) + ' (' + k.tot + ') → ' + call(k); }
+  var a = qAns();
+  if (qNext(a)) return '🔍 Revisión sin terminar: ' + (qTrail() || 'sin respuestas');
+  var keys = qKeys(a);
+  return '🔍 Revisión: ' + qTrail() + ' → posibles causas: ' + keys.map(function (k) { return (C[k] || [k])[0]; }).join(', ');
+}
+function promptText() {
+  var p = plant(), b = bridge(), lines = ['Ayudame a revisar esta planta de cannabis.', ''];
+  if (p) {
+    lines.push('Planta: ' + p.name + (p.strain ? ' (' + p.strain + ')' : ''));
+    lines.push('Etapa: ' + p.stage + ' · Día de cultivo: ' + p.day + (p.room ? ' · Sala: ' + p.room : ''));
+    if (p.sun) lines.push('Sol: ' + p.sun);
+    var logs = b ? b.logs(p.id) : [];
+    lines.push('Últimas anotaciones:'); if (!logs.length) lines.push('- (sin anotaciones)');
+    logs.forEach(function (l) { lines.push('- ' + l); });
+  } else lines.push('Planta: sin planta seleccionada');
+  lines.push(''); lines.push(summary());
+  if (!isTric()) lines.push('Respuestas: ' + (qTrail() || '(sin respuestas)'));
+  lines.push(''); lines.push('¿Qué puede estar pasando y qué reviso primero (pH, riego, EC) antes de cambiar el fertilizante?');
+  return lines.join('\n');
+}
+function msg(t) { var m = document.getElementById('c-msg'); if (m) m.textContent = t; }
+var COL = { claro: '#38bdf8', lechoso: '#ffffff', ambar: '#f0a030' };
+function drawPhoto() {
+  var cv = document.getElementById('c-cv'), box = document.getElementById('c-photo'); if (!cv) return;
+  var w = box.clientWidth, hgt = box.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = w * dpr; cv.height = hgt * dpr; var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, hgt);
+  document.getElementById('c-empty').hidden = !!st.img; document.getElementById('c-ptools').hidden = !st.img;
+  if (!st.img) return;
+  var s = Math.min(w / st.img.width, hgt / st.img.height) * st.zoom;
+  var dw = st.img.width * s, dh = st.img.height * s, x = (w - dw) / 2 + st.px, y = (hgt - dh) / 2 + st.py;
+  ctx.drawImage(st.img, x, y, dw, dh);
+  if (st.where === 'tric') st.marks.forEach(function (m) { if (m.x == null) return; ctx.beginPath(); ctx.arc(x + m.x * dw, y + m.y * dh, 5, 0, 7); ctx.fillStyle = COL[m.t]; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = m.t === 'claro' ? '#0b1c24' : '#111'; ctx.stroke(); });
+  cv._geo = { x: x, y: y, dw: dw, dh: dh };
+}
+function bind() {
+  var file = document.getElementById('c-file');
+  root.addEventListener('click', function (e) {
+    var im = e.target.closest('img[data-cmp]');
+    if (im) { openCmp(im.getAttribute('data-cmp'), im.alt); return; }
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-q')) { st.qa.push({ q: b.getAttribute('data-q'), v: b.getAttribute('data-v') }); render(); return; }
+    var cq = b.getAttribute('data-c');
+    if (cq === 'qback') { st.qa.pop(); render(); return; }
+    if (cq === 'qreset') { st.qa = []; render(); return; }
+    if (b.hasAttribute('data-tap')) { st.tap = b.getAttribute('data-tap'); if (!st.img) st.marks.push({ t: st.tap, x: null, y: null }); render(); return; }
+    var c = b.getAttribute('data-c');
+    if (c === 'back') { location.hash = '#/'; return; }
+    if (c === 'pick') { file.click(); return; }
+    if (c === 'undo') { st.marks.pop(); render(); return; }
+    if (c === 'tclear') { st.marks = []; render(); return; }
+    if (c === 'cmpclose') { document.getElementById('c-cmp').hidden = true; return; }
+    if (c === 'save') {
+      if (!st.pid) { msg('Elegí una planta arriba.'); return; }
+      var bb = bridge(); if (!bb) return;
+      bb.save(st.pid, summary()).then(function () { msg('Guardado en diario ✓'); }, function () { msg('No se pudo guardar.'); });
+      return;
+    }
+    if (c === 'copy') {
+      var txt = promptText();
+      var fb = function () { var ta = document.getElementById('c-fallback'); ta.hidden = false; ta.value = txt; ta.focus(); ta.select(); msg('Copiá el texto del cuadro'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { msg('Copiado ✓'); }, fb); else fb();
+      return;
+    }
+  });
+  root.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id === 'c-plant') { st.pid = t.value; }
+    else if (t.id === 'c-file') {
+      var f = t.files && t.files[0]; if (!f) return;
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function () { st.img = img; st.zoom = 1; st.px = 0; st.py = 0; document.getElementById('c-zoom').value = 1; document.getElementById('c-zv').textContent = '1×'; drawPhoto(); render(); };
+      img.src = url; t.value = '';
+    } else if (t.hasAttribute('data-ck')) { if (t.getAttribute('data-ck') === 'pist') st.pist = t.checked; else st.cal = t.checked; render(); }
+  });
+  root.addEventListener('input', function (e) { if (e.target.id === 'c-zoom') { st.zoom = +e.target.value; document.getElementById('c-zv').textContent = (Math.round(st.zoom * 10) / 10).toString().replace('.', ',') + '×'; drawPhoto(); } });
+  var ph = document.getElementById('c-photo'), drag = null, moved = false;
+  ph.addEventListener('pointerdown', function (e) { if (!st.img) return; drag = { x: e.clientX, y: e.clientY, px: st.px, py: st.py }; moved = false; try { ph.setPointerCapture(e.pointerId); } catch (_) {} });
+  ph.addEventListener('pointermove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (moved) { st.px = drag.px + dx; st.py = drag.py + dy; drawPhoto(); } });
+  ph.addEventListener('pointerup', function (e) {
+    if (!drag) return; drag = null;
+    if (moved || st.where !== 'tric') return;
+    var cv = document.getElementById('c-cv'), g = cv._geo; if (!g) return;
+    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left - g.x) / g.dw, y = (e.clientY - r.top - g.y) / g.dh;
+    if (x < 0 || y < 0 || x > 1 || y > 1) return;
+    st.marks.push({ t: st.tap, x: x, y: y }); render();
+  });
+  ph.addEventListener('pointercancel', function () { drag = null; });
+  window.addEventListener('resize', function () { if (!root.hidden) drawPhoto(); });
+}
+function openCmp(src, cap) {
+  var el = document.getElementById('c-cmp');
+  el.innerHTML = '<div class="hd" style="padding:0 0 8px"><button type="button" data-c="cmpclose">✕ Cerrar</button><h1>Comparar</h1></div><div class="pair"><div><canvas id="c-mine"></canvas><span class="rem" style="text-align:center">Tu foto</span></div><div><img src="' + src + '" alt="' + esc(cap) + '"><span class="rem" style="text-align:center">' + esc(cap) + '</span></div></div>';
+  el.hidden = false;
+  var cv = document.getElementById('c-mine');
+  setTimeout(function () {
+    var w = cv.clientWidth, h = cv.clientHeight; cv.width = w; cv.height = h; var ctx = cv.getContext('2d');
+    if (st.img) { var s = Math.min(w / st.img.width, h / st.img.height); ctx.drawImage(st.img, (w - st.img.width * s) / 2, (h - st.img.height * s) / 2, st.img.width * s, st.img.height * s); }
+    else { ctx.fillStyle = '#9fb3a6'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Sin foto todavía', w / 2, h / 2); }
+  }, 30);
+}
+function isCheck() { return /^#\/check\/?(\?.*)?$/.test(location.hash); }
+function show() { if (!root.firstChild) build(); root.hidden = false; document.body.classList.add('nb38-on'); render(); document.getElementById('c-scroll').scrollTop = 0; }
+function hide() { if (!root.hidden) { root.hidden = true; document.body.classList.remove('nb38-on'); } }
+function check() { if (isCheck()) setTimeout(show, 0); else hide(); }
+window.addEventListener('hashchange', check); window.addEventListener('load', check); check();
+var MAG = '<svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect x="4" y="1" width="5" height="1" fill="#1d2b4f"/><rect x="2" y="2" width="2" height="1" fill="#1d2b4f"/><rect x="9" y="2" width="2" height="1" fill="#1d2b4f"/><rect x="1" y="3" width="1" height="2" fill="#1d2b4f"/><rect x="11" y="3" width="1" height="2" fill="#1d2b4f"/><rect x="0" y="5" width="1" height="3" fill="#1d2b4f"/><rect x="12" y="5" width="1" height="3" fill="#1d2b4f"/><rect x="1" y="8" width="1" height="2" fill="#1d2b4f"/><rect x="11" y="8" width="1" height="2" fill="#1d2b4f"/><rect x="2" y="10" width="2" height="1" fill="#1d2b4f"/><rect x="9" y="10" width="2" height="1" fill="#1d2b4f"/><rect x="4" y="11" width="5" height="1" fill="#1d2b4f"/><rect x="4" y="2" width="5" height="1" fill="#bfe9ff"/><rect x="2" y="3" width="9" height="2" fill="#bfe9ff"/><rect x="1" y="5" width="11" height="3" fill="#8fd3f4"/><rect x="2" y="8" width="9" height="2" fill="#6fb8e0"/><rect x="4" y="10" width="5" height="1" fill="#6fb8e0"/><rect x="3" y="3" width="2" height="2" fill="#ffffff"/><rect x="10" y="10" width="2" height="2" fill="#3a3a3a"/><rect x="11" y="11" width="2" height="2" fill="#2b2b2b"/><rect x="12" y="12" width="2" height="2" fill="#2b2b2b"/><rect x="13" y="13" width="2" height="2" fill="#1d1d1d"/></svg>';
+function addBtn() {
+  if (!/^#\/?$/.test(location.hash || '#/')) return;
+  var tb = document.querySelector('#app .topbar'); if (!tb || tb.querySelector('.nb38btn')) return;
+  var a = document.createElement('a'); a.className = 'nb38btn'; a.href = '#/check'; a.innerHTML = MAG; a.setAttribute('aria-label', 'Revisar planta'); a.title = 'Revisar planta';
+  var sun = tb.querySelector('.nb34btn'); if (sun) sun.before(a); else { var bug = tb.querySelector('.bugbtn'); if (bug) bug.before(a); else tb.appendChild(a); }
+}
+new MutationObserver(addBtn).observe(document.getElementById('app'), { childList: true, subtree: true });
+window.addEventListener('hashchange', function () { setTimeout(addBtn, 0); });
+addBtn();
+})();
 </script>
 </body>
 </html>
